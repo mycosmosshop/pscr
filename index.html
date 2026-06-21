@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sanifoam – PSCR Süreç Akış Şeması</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://mycosmosshop.github.io/erp-portal/erp-guard.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Calibri', 'Segoe UI', sans-serif; background: #f0f4f8; color: #1a2940; }
+.header { background: linear-gradient(135deg, #1F3864 0%, #2E5DA0 100%); color: white; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 3px 12px rgba(0,0,0,0.3); }
+.header h1 { font-size: 17px; font-weight: 700; }
+.header .sub { font-size: 11.5px; color: #b0c4e8; margin-top: 3px; }
+.badges { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.badge { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); padding: 5px 12px; border-radius: 20px; font-size: 11px; color: #d0e4ff; }
+.badge a { color:#d0e4ff; text-decoration:none; } .badge a:hover { text-decoration:underline; }
+.doc-panel { background: #1F3864; color:white; padding: 9px 32px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11.5px; }
+.doc-panel span { color:#a0c0e8; font-weight:700; font-size:12px; }
+.doc-link { display:inline-block; background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); border-radius:6px; padding:4px 10px; color:#e0eeff; text-decoration:none; font-size:11px; transition:background 0.2s; white-space:nowrap; }
+.doc-link:hover { background:rgba(255,255,255,0.25); color:white; }
+.doc-link.proc { background:rgba(255,200,50,0.18); border-color:rgba(255,200,50,0.4); color:#ffe080; }
+.doc-link.proc:hover { background:rgba(255,200,50,0.32); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; padding: 9px 32px; background: #fff; border-bottom: 2px solid #e0e8f4; font-size: 11px; align-items:center; }
+.leg-item { display: flex; align-items: center; gap: 5px; }
+.leg-box { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.15); flex-shrink:0; }
+.canvas-wrap { overflow: auto; padding: 20px 28px 60px; }
+.canvas { min-width: 1560px; }
+.swimlane-row { display: flex; gap: 10px; margin-bottom: 5px; }
+.sw-col { flex:1; border-radius:6px 6px 0 0; padding:6px; text-align:center; font-size:10.5px; font-weight:700; color:white; }
+.sw-karar { width:170px; flex:none; border-radius:6px 6px 0 0; padding:6px; text-align:center; font-size:10.5px; font-weight:700; color:white; background:#C17B00; }
+.phases { display: flex; gap: 10px; align-items: flex-start; }
+.phase-col { flex:1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.phase-karar { width:170px; flex:none; display:flex; flex-direction:column; align-items:center; gap:0; }
+/* NODE */
+.node { border-radius: 7px; padding: 7px 9px; font-size: 10.5px; cursor: pointer; border: 1.5px solid transparent; position: relative; transition: transform 0.15s, box-shadow 0.15s; line-height: 1.35; word-wrap: break-word; overflow-wrap: break-word; }
+.node:hover { transform: translateY(-2px); box-shadow: 0 5px 16px rgba(0,0,0,0.2); z-index: 10; }
+.node .n-title { font-weight: 700; font-size: 11px; margin-bottom: 3px; line-height:1.3; }
+.node .n-time { display:inline-block; margin-bottom:3px; font-size:9px; background:rgba(0,0,0,0.12); padding:1px 5px; border-radius:8px; }
+.node .n-docs { margin-top:5px; display:flex; flex-wrap:wrap; gap:3px; }
+.node-trigger { background:#E8F4FF; border-color:#2E5DA0; }
+.node-process { background:#EEF7EC; border-color:#2D7D46; }
+.node-action  { background:#FFF0F0; border-color:#C0392B; }
+.node-report  { background:#F3EEF9; border-color:#7B2FBE; }
+.node-portal  { background:#E8F6FF; border-color:#0077B6; }
+.node-end     { background:#1F3864; color:white; border-color:#1F3864; border-radius:14px; text-align:center; }
+.node-end .n-title { color:white; }
+/* FORM CHIPS */
+.fc { display:inline-block; padding:2px 6px; border-radius:8px; font-size:9.5px; font-weight:700; text-decoration:none; cursor:pointer; transition:opacity 0.15s; white-space:nowrap; }
+.fc:hover { opacity:0.75; }
+.fc-blue   { background:#D9E1F2; color:#1F3864; }
+.fc-green  { background:#C6EFCE; color:#276221; }
+.fc-red    { background:#FFDADB; color:#9C0006; }
+.fc-purple { background:#E2D4F0; color:#5C0D8B; }
+.fc-proc   { background:#FFF2CC; color:#7D5700; border:1px solid #C9A800; }
+/* ARROWS */
+.v-arrow { text-align:center; font-size:14px; color:#9ab; line-height:1; margin:2px 0; flex-shrink:0; }
+/* DECISION COLUMN */
+.decision-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 170px;
+  padding: 8px 4px 4px;
+  gap: 4px;
+}
+.d-question { font-size:10px; color:#666; text-align:center; font-weight:600; margin-bottom:2px; }
+/* SVG-based diamond */
+.diamond-wrap {
+  position: relative;
+  width: 150px;
+  height: 75px;
+  cursor: pointer;
+  transition: transform 0.15s;
+  flex-shrink: 0;
+}
+.diamond-wrap:hover { transform: scale(1.05); }
+.diamond-wrap svg { position:absolute; top:0; left:0; width:100%; height:100%; }
+.diamond-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+  width: 110px;
+}
+.d-label-red  { color: #7D1A00; }
+.d-label-grn  { color: #1A5200; }
+.d-arrow-label { font-size:9.5px; font-weight:700; text-align:center; line-height:1.3; }
+.d-sep { border-top:1px dashed #ccc; width:90%; margin:6px 0; }
+/* MODAL */
+.tov { display:none; position:fixed; top:0;left:0;right:0;bottom:0; background:rgba(0,0,0,0.5); z-index:100; align-items:center; justify-content:center; }
+.tov.active { display:flex; }
+.tbox { background:white; border-radius:12px; padding:22px 26px; max-width:520px; width:90%; box-shadow:0 12px 40px rgba(0,0,0,0.4); position:relative; max-height:80vh; overflow-y:auto; }
+.tbox h3 { font-size:14px; color:#1F3864; margin-bottom:9px; border-bottom:2px solid #D9E1F2; padding-bottom:7px; }
+.trow { display:flex; gap:8px; margin:5px 0; font-size:12px; }
+.tlabel { font-weight:700; color:#2E5DA0; min-width:95px; flex-shrink:0; }
+.tval { color:#333; line-height:1.4; }
+.tclose { position:absolute; top:10px; right:13px; font-size:22px; cursor:pointer; color:#888; line-height:1; }
+.tclose:hover { color:#333; }
+.form-links-section { margin-top:11px; padding-top:9px; border-top:1px solid #e0e8f4; }
+.form-links-section h4 { font-size:11.5px; color:#555; margin-bottom:6px; }
+.form-btn { display:inline-block; margin:3px; padding:5px 11px; border-radius:6px; font-size:11px; font-weight:700; text-decoration:none; background:#D9E1F2; color:#1F3864; border:1px solid #adc4e8; transition:background 0.2s; }
+.form-btn:hover { background:#2E5DA0; color:white; }
+.form-btn.proc { background:#FFF2CC; color:#7D5700; border-color:#C9A800; }
+.form-btn.proc:hover { background:#C9A800; color:white; }
+/* TIMELINE */
+.timeline { margin:18px 0 0; background:#fff; border-radius:10px; padding:13px 16px; border:1px solid #dde6f0; }
+.timeline h3 { font-size:11.5px; color:#1F3864; margin-bottom:7px; font-weight:700; }
+.tl-row { display:flex; align-items:center; gap:7px; margin:3px 0; font-size:10.5px; }
+.tl-label { min-width:220px; color:#333; flex-shrink:0; }
+.tl-bar-wrap { flex:1; background:#f0f4f8; border-radius:3px; height:15px; overflow:hidden; }
+.tl-bar { height:100%; border-radius:3px; display:flex; align-items:center; padding-left:5px; font-size:9.5px; color:white; font-weight:700; }
+.tl-time { min-width:75px; text-align:right; font-size:10px; color:#666; flex-shrink:0; }
+::-webkit-scrollbar { width:6px; height:6px; } ::-webkit-scrollbar-track { background:#f0f4f8; } ::-webkit-scrollbar-thumb { background:#adc4e8; border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header h1">Sanifoam Endüstri Ürünleri Tüketim San. Tic. AŞ.</div>
+    <div class="sub">PSCR Süreç Akış Şeması · VDA Ürün Bütünlüğü 2. Baskı (Mart 2021) · Rev.01 · 15.01.2026</div>
+  </div>
+  <div class="badges">
+    <div class="badge">📋 Node'a tıkla → Detay + Form aç</div>
+    <div class="badge">📁 <a href="PSCR_Formlar/" target="_blank">Tüm Boş Formlar →</a></div>
+  </div>
+</div>
+
+<div class="doc-panel">
+  <span>Hızlı Erişim:</span>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx">FR-PSCR-RAPEX</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21 (8D)</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-22_Tedarikci_Beyan.docx">FR-PSCR-22</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-05_Yillik_Rapor.docx">FR-PSCR-05</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-10_KPI_Gosterge.docx">FR-PSCR-10</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-11_Lessons_Learned.docx">FR-PSCR-11</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx">FR-PSCR-12</a>
+  <a class="doc-link proc" href="PSCR_Formlar/BLANK_FR-PSCR-13_PI_Secim.docx">FR-PSCR-13</a>
+  <a class="doc-link" href="PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx">📄 PR-PSCR-01 Prosedür (Rev.02)</a>
+</div>
+
+<div class="legend">
+  <div class="leg-item"><div class="leg-box" style="background:#E8F4FF;border-color:#2E5DA0"></div>Tetikleyici</div>
+  <div class="leg-item"><div class="leg-box" style="background:#EEF7EC;border-color:#2D7D46"></div>Süreç Adımı</div>
+  <div class="leg-item" style="gap:6px;">
+    <svg width="16" height="16" viewBox="0 0 32 32"><polygon points="16,2 30,16 16,30 2,16" fill="#FFF8E8" stroke="#C17B00" stroke-width="2.5"/></svg>Karar
+  </div>
+  <div class="leg-item"><div class="leg-box" style="background:#FFF0F0;border-color:#C0392B"></div>Acil Aksiyon</div>
+  <div class="leg-item"><div class="leg-box" style="background:#F3EEF9;border-color:#7B2FBE"></div>Raporlama</div>
+  <div class="leg-item"><div class="leg-box" style="background:#E8F6FF;border-color:#0077B6"></div>Portal/Bildirim</div>
+  <div class="leg-item"><div class="leg-box" style="background:#1F3864"></div>Kapatma</div>
+  <div class="leg-item"><span style="font-size:10px;background:#D9E1F2;padding:2px 6px;border-radius:8px;font-weight:700;color:#1F3864;">FR-PSCR-XX</span>&nbsp;= forma tıklayarak aç</div>
+</div>
+
+<div class="canvas-wrap"><div class="canvas">
+
+<!-- SWIMLANE HEADERS -->
+<div class="swimlane-row">
+  <div class="sw-col" style="background:#1F3864;">① GİRDİ & TETİKLEYİCİ</div>
+  <div class="sw-col" style="background:#2E5DA0;">② DEĞERLENDİRME</div>
+  <div class="sw-col" style="background:#0077B6;">③ RİSK ANALİZİ</div>
+  <div class="sw-karar">④ KARAR</div>
+  <div class="sw-col" style="background:#C0392B;">⑤ ACİL AKSİYON</div>
+  <div class="sw-col" style="background:#2D7D46;">⑥ ÇÖZÜM</div>
+  <div class="sw-col" style="background:#7B2FBE;">⑦ RAPORLAMA</div>
+  <div class="sw-col" style="background:#555;">⑧ KAPATMA</div>
+</div>
+
+<div class="phases">
+
+<!-- COL1: TETİKLEYİCİ -->
+<div class="phase-col">
+  <div class="node node-trigger" onclick="sd('t1')">
+    <div class="n-title">🏭 İç Üretim Sapması</div>
+    Lot test reddi · SPC sapması · Kalite kontrol
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx">FR-PSCR-RAPEX</a>
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-trigger" onclick="sd('t2')">
+    <div class="n-title">🚛 Müşteri Şikâyeti</div>
+    ONE.KBP · MAN SQS · MB GDQMS
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20</a>
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-trigger" onclick="sd('t3')">
+    <div class="n-title">📡 Pazar / Saha Bildirimi</div>
+    RAPEX DB · Saha arızası · Kaza raporu
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx">FR-PSCR-RAPEX</a>
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-05_Yillik_Rapor.docx">FR-PSCR-05</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-trigger" onclick="sd('t4')">
+    <div class="n-title">🔄 Ürün / Proses Değişikliği</div>
+    Yeni hammadde · Tedarikçi değişimi · ECR
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx">FR-PSCR-12</a>
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-22_Tedarikci_Beyan.docx">FR-PSCR-22</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-trigger" onclick="sd('t5')">
+    <div class="n-title">📅 Periyodik İnceleme</div>
+    Yıllık PI gözden geçirme · KPI · Denetim
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-05_Yillik_Rapor.docx">FR-PSCR-05</a>
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-10_KPI_Gosterge.docx">FR-PSCR-10</a>
+    </div>
+  </div>
+</div>
+
+<!-- COL2: DEĞERLENDİRME -->
+<div class="phase-col">
+  <div class="node node-process" onclick="sd('d1')">
+    <div class="n-title">🔍 İlk Tespit &amp; Kayıt</div>
+    <span class="n-time">≤4h</span>
+    Olayı kayıt altına al · Lot listesi
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20 ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('d2')">
+    <div class="n-title">🧪 Teknik Analiz</div>
+    <span class="n-time">≤24h</span>
+    BRi ölçümü · Kimyasal analiz · SDS
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx">FR-PSCR-RAPEX ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('d3')">
+    <div class="n-title">📊 Kapsam Belirleme</div>
+    Etkilenen lot/araç sayısı · Stok kontrolü
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('d4')">
+    <div class="n-title">⛔ Acil Kontrol</div>
+    Lot karantinaya · Sevkiyat durdur
+    <div class="n-docs">
+      <a class="fc fc-red" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21 D3</a>
+    </div>
+  </div>
+</div>
+
+<!-- COL3: RİSK ANALİZİ -->
+<div class="phase-col">
+  <div class="node node-portal" onclick="sd('r1')">
+    <div class="n-title">⚡ RAPEX Risk Skoru</div>
+    Şiddet (S1–S4) × Olasılık (P1–P5)
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx">FR-PSCR-RAPEX ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('r2')">
+    <div class="n-title">🔢 Risk Sınıflandırma</div>
+    <b>≥12:</b> KRİTİK &nbsp; <b>8–11:</b> YÜKSEK<br>
+    <b>4–7:</b> ORTA &nbsp;&nbsp; <b>1–3:</b> DÜŞÜK
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('r3')">
+    <div class="n-title">🛡️ FMEA Güncelleme</div>
+    D/PFMEA · AP skoru · Güvenlik sınıfı
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('r4')">
+    <div class="n-title">🔗 OTA Kontrolü</div>
+    Yazılım bileşeni? · Siber güvenlik?
+    <div class="n-docs">
+      <a class="fc fc-proc" href="PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx">PR-PSCR-01 §9.6</a>
+    </div>
+  </div>
+</div>
+
+<!-- COL4: KARAR (diamond shapes) -->
+<div class="phase-karar">
+  <div class="decision-block">
+    <div class="d-question">Risk Skoru?</div>
+
+    <!-- Diamond 1: SKOR ≥ 8 -->
+    <div class="diamond-wrap" onclick="sd('k1')">
+      <svg viewBox="0 0 150 75" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="75,4 146,37.5 75,71 4,37.5" fill="#FFF0D0" stroke="#C17B00" stroke-width="2.5"/>
+      </svg>
+      <div class="diamond-label d-label-red">
+        ⚠️ SKOR ≥ 8<br><b>KRİTİK / YÜKSEK</b>
+      </div>
+    </div>
+
+    <div class="v-arrow" style="color:#C0392B; font-size:16px; margin:2px 0;">↓</div>
+    <div class="d-arrow-label" style="color:#C0392B;">Sütun 5 · ACİL</div>
+
+    <div class="d-sep"></div>
+
+    <!-- Diamond 2: SKOR < 8 -->
+    <div class="diamond-wrap" onclick="sd('k2')">
+      <svg viewBox="0 0 150 75" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="75,4 146,37.5 75,71 4,37.5" fill="#E8F8E8" stroke="#2D7D46" stroke-width="2.5"/>
+      </svg>
+      <div class="diamond-label d-label-grn">
+        ✅ SKOR &lt; 8<br><b>ORTA / DÜŞÜK</b>
+      </div>
+    </div>
+
+    <div class="v-arrow" style="color:#2D7D46; font-size:16px; margin:2px 0;">↓</div>
+    <div class="d-arrow-label" style="color:#2D7D46;">Sütun 6 · ÇÖZÜM</div>
+  </div>
+</div>
+
+<!-- COL5: ACİL AKSİYON -->
+<div class="phase-col">
+  <div class="node node-action" onclick="sd('a1')">
+    <div class="n-title">🚨 Müşteri Bildirimi</div>
+    <span class="n-time">≤24h</span>
+    ONE.KBP · MAN SQS · MB GDQMS
+    <div class="n-docs">
+      <a class="fc fc-red" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-action" onclick="sd('a2')">
+    <div class="n-title">🛑 Geri Çağırma Kararı</div>
+    <span class="n-time">≤48h</span>
+    GM onayı · Hukuk · VDA RGA
+    <div class="n-docs">
+      <a class="fc fc-proc" href="PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx">PR-PSCR-01 §9.5</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-action" onclick="sd('a3')">
+    <div class="n-title">⚡ Acil Aksiyonlar D1–D3</div>
+    <span class="n-time">≤72h</span>
+    Stok dondur · Müşteri geri çek · Tedarikçi durdur
+    <div class="n-docs">
+      <a class="fc fc-red" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21 (8D) ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-portal" onclick="sd('a4')">
+    <div class="n-title">📡 Yetkili Kurum Bildirimi</div>
+    Skor ≥12 → Ticaret Bak. / RAPEX EU
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx">FR-PSCR-20</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-action" onclick="sd('a5')">
+    <div class="n-title">🔧 OTA Müdahalesi</div>
+    Yazılım hatası → OTA + siber güvenlik
+    <div class="n-docs">
+      <a class="fc fc-proc" href="PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx">PR-PSCR-01 §9.6</a>
+    </div>
+  </div>
+</div>
+
+<!-- COL6: ÇÖZÜM -->
+<div class="phase-col">
+  <div class="node node-process" onclick="sd('c1')">
+    <div class="n-title">🔎 Kök Neden Analizi (D4)</div>
+    <span class="n-time">≤5 gün</span>
+    8D · 5 Neden · Ishikawa · FTA
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21 (8D) ↗</a>
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-11_Lessons_Learned.docx">FR-PSCR-11</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('c2')">
+    <div class="n-title">🛠️ Kalıcı Düzeltici Aksiyon (D5–D6)</div>
+    <span class="n-time">≤30 gün</span>
+    Proses güncelleme · Hammadde · PPAP rev.
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21</a>
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx">FR-PSCR-12</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('c3')">
+    <div class="n-title">✅ Doğrulama Testi</div>
+    BRi testi · REACH · Müşteri PPAP onayı
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx">FR-PSCR-RAPEX</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('c4')">
+    <div class="n-title">🔄 Önleyici Aksiyon (D7)</div>
+    Benzer ürünlere yayma · FMEA · SPC
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-11_Lessons_Learned.docx">FR-PSCR-11</a>
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21 D7</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('c5')">
+    <div class="n-title">👥 Tedarikçi Geliştirme</div>
+    VDA 6.3 denetimi · Sözleşme eki · PPAP
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-22_Tedarikci_Beyan.docx">FR-PSCR-22 ↗</a>
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx">FR-PSCR-12</a>
+    </div>
+  </div>
+</div>
+
+<!-- COL7: RAPORLAMA -->
+<div class="phase-col">
+  <div class="node node-report" onclick="sd('rep1')">
+    <div class="n-title">📊 8D Kapanış (D8)</div>
+    <span class="n-time">≤30 iş günü</span>
+    D1–D8 tam dolu · Müşteri imzası
+    <div class="n-docs">
+      <a class="fc fc-purple" href="PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx">FR-PSCR-21 D8 ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-report" onclick="sd('rep2')">
+    <div class="n-title">📈 KPI Güncelleme</div>
+    KPI panosu güncelle · Yönetim bilgilendirme
+    <div class="n-docs">
+      <a class="fc fc-purple" href="PSCR_Formlar/BLANK_FR-PSCR-10_KPI_Gosterge.docx">FR-PSCR-10 ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-report" onclick="sd('rep3')">
+    <div class="n-title">📚 Lessons Learned Kaydı</div>
+    FR-PSCR-11'e gir · Projelere yayma
+    <div class="n-docs">
+      <a class="fc fc-purple" href="PSCR_Formlar/BLANK_FR-PSCR-11_Lessons_Learned.docx">FR-PSCR-11 ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-report" onclick="sd('rep4')">
+    <div class="n-title">📅 Yıllık PI Raporu</div>
+    FR-PSCR-05 güncelle · YGG sunumu
+    <div class="n-docs">
+      <a class="fc fc-purple" href="PSCR_Formlar/BLANK_FR-PSCR-05_Yillik_Rapor.docx">FR-PSCR-05 ↗</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-report" onclick="sd('rep5')">
+    <div class="n-title">🏛️ Yönetim Gözden Geçirme</div>
+    Yılda 2× · GM + Kalite Md. · Kaynak kararı
+    <div class="n-docs">
+      <a class="fc fc-proc" href="PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx">PR-PSCR-01 §10</a>
+    </div>
+  </div>
+</div>
+
+<!-- COL8: KAPATMA -->
+<div class="phase-col">
+  <div class="node node-end" onclick="sd('e1')">
+    <div class="n-title">🔒 Müşteri Portal Kapatma</div>
+    ONE.KBP onayı · PSW imzası
+  </div>
+  <div class="v-arrow" style="color:#a0b8d8;">↓</div>
+  <div class="node node-process" onclick="sd('e2')">
+    <div class="n-title">📂 Doküman Güncelleme</div>
+    PPAP rev. · FMEA · IMDS · PR61
+    <div class="n-docs">
+      <a class="fc fc-green" href="PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx">FR-PSCR-12</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-process" onclick="sd('e3')">
+    <div class="n-title">📋 Kapatma Değerlendirmesi</div>
+    Aksiyon etkinliği · Risk skoru ≤3
+    <div class="n-docs">
+      <a class="fc fc-blue" href="PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx">FR-PSCR-RAPEX</a>
+    </div>
+  </div>
+  <div class="v-arrow">↓</div>
+  <div class="node node-end" onclick="sd('e4')">
+    <div class="n-title">✅ SÜREÇ KAPATILDI</div>
+    Tüm aksiyonlar ✓ · LL kaydı ✓
+  </div>
+</div>
+
+</div><!-- /phases -->
+
+<!-- TIMELINE -->
+<div class="timeline">
+  <h3>⏱️ Kritik Olay Zaman Çizelgesi (Risk Skoru ≥ 8)</h3>
+  <div class="tl-row"><div class="tl-label">İlk tespit &amp; kayıt (FR-PSCR-20)</div><div class="tl-bar-wrap"><div class="tl-bar" style="background:#C0392B;width:5%;">4h</div></div><div class="tl-time">≤ 4 saat</div></div>
+  <div class="tl-row"><div class="tl-label">Teknik analiz + RAPEX skoru</div><div class="tl-bar-wrap"><div class="tl-bar" style="background:#E67E22;width:12%;">24h</div></div><div class="tl-time">≤ 24 saat</div></div>
+  <div class="tl-row"><div class="tl-label">Müşteri portal bildirimi (ONE.KBP)</div><div class="tl-bar-wrap"><div class="tl-bar" style="background:#E67E22;width:12%;">24h</div></div><div class="tl-time">≤ 24 saat</div></div>
+  <div class="tl-row"><div class="tl-label">Acil aksiyonlar 8D D1–D3</div><div class="tl-bar-wrap"><div class="tl-bar" style="background:#F39C12;width:18%;">72h</div></div><div class="tl-time">≤ 72 saat</div></div>
+  <div class="tl-row"><div class="tl-label">Kök neden analizi 8D D4</div><div class="tl-bar-wrap"><div class="tl-bar" style="background:#27AE60;width:25%;">5 gün</div></div><div class="tl-time">≤ 5 gün</div></div>
+  <div class="tl-row"><div class="tl-label">Kalıcı düzeltici aksiyon D5–D6</div><div class="tl-bar-wrap"><div class="tl-bar" style="background:#2980B9;width:60%;">30 gün</div></div><div class="tl-time">≤ 30 gün</div></div>
+  <div class="tl-row"><div class="tl-label">8D kapanış (FR-PSCR-21) + müşteri onayı</div><div class="tl-bar-wrap"><div class="tl-bar" style="background:#1F3864;width:80%;">30 iş günü</div></div><div class="tl-time">≤ 30 iş günü</div></div>
+</div>
+
+</div></div><!-- /canvas /canvas-wrap -->
+
+<!-- MODAL -->
+<div class="tov" id="tov" onclick="ct(event)">
+  <div class="tbox" id="tbox">
+    <span class="tclose" onclick="closeD()">✕</span>
+    <h3 id="tt-title"></h3>
+    <div id="tt-content"></div>
+  </div>
+</div>
+
+<script>
+const D={
+  t1:{title:"İç Üretim Sapması",rows:[["Tetikleyici","Lot test sonucu spec dışı (BRi>100mm/dak). SPC out-of-control. Kalite kontrol reddi."],["İlk Adım","PSCR'e haber ver → Lot karantinaya al → RAPEX formu başlat → FR-PSCR-20 kayıt"],["Süre","Tespitten PSCR bilgilendirmeye ≤2 saat"]],forms:[{n:"FR-PSCR-RAPEX",f:"PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx"},{n:"FR-PSCR-20",f:"PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx"}]},
+  t2:{title:"Müşteri Şikâyeti / Portal Bildirimi",rows:[["Kanal","ONE.KBP (VW Group) · MAN SQS · Mercedes-Benz GDQMS"],["Kural","Kritik bildirim → ≤24h yanıt (ONE.KBP SLA)"],["Adım","Bildirimi PSCR al → Kapsam belirle → FR-PSCR-20 kayıt → 8D başlat"]],forms:[{n:"FR-PSCR-20",f:"PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx"},{n:"FR-PSCR-21 (8D)",f:"PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx"}]},
+  t3:{title:"Pazar / Saha Bildirimi",rows:[["Kaynak","RAPEX AB veri tabanı · NHTSA · KGM · Teknik Servis Bülteni"],["Adım","PSCR değerlendirir → Sanifoam ürünleri etkileniyor mu? → FR-PSCR-05'e kaydet"]],forms:[{n:"FR-PSCR-RAPEX",f:"PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx"},{n:"FR-PSCR-05",f:"PSCR_Formlar/BLANK_FR-PSCR-05_Yillik_Rapor.docx"}]},
+  t4:{title:"Ürün / Proses Değişikliği",rows:[["Kapsam","Yeni hammadde · Tedarikçi değişimi · Proses parametresi · Formülasyon"],["Zorunlu","Her değişiklik → PSCR değerlendirmesi → PI etkisi? → Müşteri onayı?"],["Form","FR-PSCR-12 gereksinim kontrol + FR-PSCR-22 tedarikçi beyanı"]],forms:[{n:"FR-PSCR-12",f:"PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx"},{n:"FR-PSCR-22",f:"PSCR_Formlar/BLANK_FR-PSCR-22_Tedarikci_Beyan.docx"}]},
+  t5:{title:"Periyodik İnceleme",rows:[["Frekans","Aylık: KPI | Yılda 2×: PI eğitimi | Yıllık: Tam gözden geçirme | Ocak: Form revizyonları"]],forms:[{n:"FR-PSCR-05",f:"PSCR_Formlar/BLANK_FR-PSCR-05_Yillik_Rapor.docx"},{n:"FR-PSCR-10",f:"PSCR_Formlar/BLANK_FR-PSCR-10_KPI_Gosterge.docx"}]},
+  d1:{title:"İlk Tespit & Kayıt (≤4h)",rows:[["Adımlar","1) FR-PSCR-20 gir 2) Lot listesi oluştur 3) Ön kapsam tahmini 4) PSCR bilgilendir"]],forms:[{n:"FR-PSCR-20",f:"PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx"}]},
+  d2:{title:"Teknik Analiz (≤24h)",rows:[["Test","BRi yanma testi · REACH/RoHS kimyasal analiz · SDS doğrulama"]],forms:[{n:"FR-PSCR-RAPEX",f:"PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx"}]},
+  d3:{title:"Kapsam Belirleme",rows:[["Sorular","Kaç lot? · Kaç araç monte edildi? · Stokta ne kadar?"]],forms:[{n:"FR-PSCR-20",f:"PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx"}]},
+  d4:{title:"Acil Kontrol",rows:[["Adımlar","ERP blok + karantina etiketi · Müşteri acil bildirim · Tedarikçi durdurma"]],forms:[{n:"FR-PSCR-21 D3",f:"PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx"}]},
+  r1:{title:"RAPEX Risk Skoru",rows:[["Formül","Risk Skoru = Şiddet (S1–S4) × Olasılık (P1–P5)"],["S","S1 Minör · S2 Orta · S3 Ciddi · S4 Ölümcül"],["P","P1 <1:1M · P2 1:100K · P3 1:10K · P4 1:1K · P5 >1:100"]],forms:[{n:"FR-PSCR-RAPEX",f:"PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx"}]},
+  r2:{title:"Risk Sınıflandırma",rows:[["12–20","KRİTİK: geri çağırma + yetkili kurum bildirimi"],["8–11","YÜKSEK: ≤24h müşteri bildirimi + acil aksiyonlar + 8D"],["4–7","ORTA: ≤72h müşteri bilgisi + 8D"],["1–3","DÜŞÜK: Kayıt + izleme"]],forms:[]},
+  r3:{title:"FMEA Güncelleme",rows:[["Amaç","Arıza modunu güncelle. AP değiştiyse aksiyon gerekiyor."]],forms:[{n:"FR-PSCR-20",f:"PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx"}]},
+  r4:{title:"OTA Kontrolü",rows:[["Kapsam","Yazılım/elektronik bileşen var mı? OTA kapasitesi? Siber güvenlik?"],["Ref","VDA PI 2021 Bölüm 6 · UNECE R155/R156"]],forms:[{n:"PR-PSCR-01 Prosedür",f:"PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx"}]},
+  k1:{title:"Kritik Karar: Skor ≥ 8",rows:[["Aksiyon","PSCR derhal harekete geçer — mesai dışı olsa bile"],["Eskalasyon","PSCR → Kalite Müdürü → Genel Müdür zinciri"],["Yönlendirme","Sütun 5 (Acil Aksiyon) akışına geç"]],forms:[]},
+  k2:{title:"Normal Akış: Skor < 8",rows:[["Aksiyon","Standart 8D başlatılır. Müşteri bilgilendirilir (iyi uygulama)."],["Yönlendirme","Sütun 6 (Çözüm) akışına geç"]],forms:[]},
+  a1:{title:"Müşteri Bildirimi ≤24h",rows:[["Zorunlu","VW Formel Q: ≤24h ONE.KBP portal girişi"],["İçerik","Olay tanımı · Lot listesi · Risk skoru · Geçici önlemler · 8D taahhüdü"]],forms:[{n:"FR-PSCR-20",f:"PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx"}]},
+  a2:{title:"Geri Çağırma Kararı",rows:[["Onay Zinciri","PSCR → Kalite Müdürü → Genel Müdür"],["Kriter","RAPEX ≥12 → otomatik geri çağırma gündemi"]],forms:[{n:"PR-PSCR-01 §9.5",f:"PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx"}]},
+  a3:{title:"Acil Aksiyonlar D1–D3",rows:[["D1","Ekibi kur: PSCR + Kalite Md. + İlgili Müh. + Tedarik"],["D2","Ürünü tanımla: lot no, parça no, araç VIN listesi"],["D3","Stok blok · Müşteri geri çek · Tedarikçi durdur"]],forms:[{n:"FR-PSCR-21 (8D)",f:"PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx"}]},
+  a4:{title:"Yetkili Kurum Bildirimi",rows:[["Kriter","Skor ≥12 veya yaralanma → Ticaret Bakanlığı"],["AB","Safety Gate EU portal bildirimi"]],forms:[{n:"FR-PSCR-20",f:"PSCR_Formlar/BLANK_FR-PSCR-20_Olay_Kayit_Defteri.docx"}]},
+  a5:{title:"OTA Müdahalesi",rows:[["Adımlar","Yazılım analizi → OTA paketi → Siber güvenlik testi → Pilot deploy → Tam deploy"]],forms:[{n:"PR-PSCR-01 §9.6",f:"PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx"}]},
+  c1:{title:"Kök Neden Analizi (D4)",rows:[["Yöntemler","5 Neden · Ishikawa (6M) · FTA · FMEA güncelleme"]],forms:[{n:"FR-PSCR-21 (8D)",f:"PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx"},{n:"FR-PSCR-11",f:"PSCR_Formlar/BLANK_FR-PSCR-11_Lessons_Learned.docx"}]},
+  c2:{title:"Kalıcı Düzeltici Aksiyon D5–D6",rows:[["D5","Kök nedene müdahale. Geçici önlemle karıştırılmamalı."],["D6","Uygulama + doğrulama testi + müşteri onayı"]],forms:[{n:"FR-PSCR-21 (8D)",f:"PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx"},{n:"FR-PSCR-12",f:"PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx"}]},
+  c3:{title:"Doğrulama Testi",rows:[["Test","Yeni lot BRi (min 5 numune) · REACH · PPAP sunumu"],["Kural","Başarısız → D5/D6'ya dön"]],forms:[{n:"FR-PSCR-RAPEX",f:"PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx"}]},
+  c4:{title:"Önleyici Aksiyon D7",rows:[["Yayma","Benzer ürünler / tedarikçiler kontrol"],["SPC","Kontrol limitleri güncellendi mi?"]],forms:[{n:"FR-PSCR-11",f:"PSCR_Formlar/BLANK_FR-PSCR-11_Lessons_Learned.docx"},{n:"FR-PSCR-21 D7",f:"PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx"}]},
+  c5:{title:"Tedarikçi Geliştirme",rows:[["VDA 6.3","Sapma sonrası proses denetimi"],["Sözleşme","Hammadde değişikliği bildirimi + FR-PSCR-22 beyan zorunluluğu"]],forms:[{n:"FR-PSCR-22",f:"PSCR_Formlar/BLANK_FR-PSCR-22_Tedarikci_Beyan.docx"},{n:"FR-PSCR-12",f:"PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx"}]},
+  rep1:{title:"8D Kapanış D8",rows:[["Zorunlu","D1–D8 dolu · Müşteri imzası · Portal kapanış"],["Süre","≤30 iş günü"]],forms:[{n:"FR-PSCR-21 (8D)",f:"PSCR_Formlar/BLANK_FR-PSCR-21_8D_Problem_Cozme.docx"}]},
+  rep2:{title:"KPI Güncelleme",rows:[["Form","FR-PSCR-10 aylık güncelleme · Yönetim bilgilendirme"]],forms:[{n:"FR-PSCR-10",f:"PSCR_Formlar/BLANK_FR-PSCR-10_KPI_Gosterge.docx"}]},
+  rep3:{title:"Lessons Learned Kaydı",rows:[["Zorunlu","Her kapatılan olay → FR-PSCR-11 girişi"],["Yayma","Benzer projelere, yeni ürün geliştirmeye entegre"]],forms:[{n:"FR-PSCR-11",f:"PSCR_Formlar/BLANK_FR-PSCR-11_Lessons_Learned.docx"}]},
+  rep4:{title:"Yıllık PI Raporu",rows:[["Kapsam","Tüm olaylar · KPI · Eğitimler · Denetimler · Aksiyon planı"]],forms:[{n:"FR-PSCR-05",f:"PSCR_Formlar/BLANK_FR-PSCR-05_Yillik_Rapor.docx"}]},
+  rep5:{title:"Yönetim Gözden Geçirme",rows:[["Frekans","Yılda 2× (Ocak + Temmuz)"],["Gündem","KPI · Açık olaylar · Kaynak · Mevzuat değişiklikleri"]],forms:[{n:"PR-PSCR-01 §10",f:"PR-PSCR-01_Rev02_Sanifoam_VDA_PSCR_2021.docx"}]},
+  e1:{title:"Müşteri Portal Kapatma",rows:[["ONE.KBP","8D kapanış + portal onayı → Closed statüsü"],["Kural","Portal kapatılmadan olay resmi olarak kapanmış sayılmaz"]],forms:[]},
+  e2:{title:"Doküman Güncelleme",rows:[["Güncelleme","Kontrol Planı · FMEA · PPAP · IMDS · PR61"]],forms:[{n:"FR-PSCR-12",f:"PSCR_Formlar/BLANK_FR-PSCR-12_PI_Gereksinim.docx"}]},
+  e3:{title:"Kapatma Değerlendirmesi",rows:[["Risk Re-Skoru","Aksiyonlar sonrası RAPEX skoru tekrar hesaplanır — hedef ≤3"]],forms:[{n:"FR-PSCR-RAPEX",f:"PSCR_Formlar/BLANK_FR-PSCR-RAPEX_Risk_Degerlendirme.docx"}]},
+  e4:{title:"Süreç Kapatıldı",rows:[["Kontrol","✅8D ✅Portal onayı ✅KPI ✅LL kaydı ✅Dokümanlar ✅Risk≤3"],["Arşiv","Tüm dosya min.15 yıl saklanır (VDA şartı)"]],forms:[]},
+};
+function sd(id){
+  const d=D[id];if(!d)return;
+  document.getElementById('tt-title').textContent=d.title;
+  let h=d.rows.map(r=>`<div class="trow"><div class="tlabel">${r[0]}</div><div class="tval">${r[1]}</div></div>`).join('');
+  if(d.forms&&d.forms.length){
+    h+=`<div class="form-links-section"><h4>📋 İlgili Form / Doküman — tıklayarak aç:</h4>`;
+    h+=d.forms.map(f=>`<a class="form-btn${f.f.includes('PR-PSCR-01')?' proc':''}" href="${f.f}" target="_blank">⬇ ${f.n}</a>`).join('');
+    h+=`</div>`;
+  }
+  document.getElementById('tt-content').innerHTML=h;
+  document.getElementById('tov').classList.add('active');
+}
+function closeD(){document.getElementById('tov').classList.remove('active');}
+function ct(e){if(e.target.id==='tov')closeD();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD();});
+</script>
+</body>
+</html>
